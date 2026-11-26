@@ -15,50 +15,21 @@ server.get('/', (req, res) => {
 
 // Login
 server.post('/login', (req, res) => {
-    const { username, password } = req.body;
+    const { nome_completo, senha} = req.body;
 
-    if (!username || !password) {
-        return res.status(400).json({
-            success: false,
-            message: 'Informe usuário e senha.'
-        });
-    }
+    const sql = 'SELECT id, nome, login FROM alunos WHERE login = ? AND senha = SHA2(?,256)';
 
-    const sql = `
-        SELECT id, nome_completo
-        FROM alunos
-        WHERE nome_completo = ? AND senha = ?
-    `;
+    connection.query(sql, [nome_completo, senha], (erro, resultados) => {
+        if(erro) return res.status(500).json({sucesso : false, mensagem: erro.message});
 
-    connection.query(sql, [username, password], (erro, resultado) => {
-        if (erro) {
-            console.error('Erro no login:', erro);
-
-            return res.status(500).json({
-                success: false,
-                message: 'Erro ao realizar login.'
-            });
+        if (resultados.length == 0)
+        {
+            return res.json({sucesso: false, mensagem: 'Login ou senha inválidos.'});
         }
 
-        if (resultado.length === 0) {
-            return res.status(401).json({
-                success: false,
-                message: 'Usuário ou senha incorretos.'
-            });
-        }
-
-        const aluno = resultado[0];
-
-        return res.status(200).json({
-            success: true,
-            message: 'Login realizado com sucesso!',
-            aluno: {
-                id: aluno.id,
-                nome: aluno.nome_completo
-            }
-        });
-    });
-});
+        res.json[({ sucesso: true, usuario: resultados[0]})];
+    })
+})
 
 const PORT = 3030;
 
