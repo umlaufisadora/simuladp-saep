@@ -71,35 +71,66 @@ server.put('/alunos/:id', (req, res) => {
     })
 })
 
-server.delete('/alunos:id', (req, res) => {
-    connection.query('DELETE FROM alunos WHERE id = ?', [req.params.id], (erro), => {
-        if(erro)
-        {
-            if(erro.code == 'ER_ROW_IS_REFERENCED_2')
-            {
-                return res.status(400).json({mensagem: 'Aluno tem aulas e não pode ser excluído.'});
-            }
-            return res.status(500).json({mensagem: erro.message});
+ROTA
+server.delete('/clientes/:id', (req, res) => {
+ connection.query('DELETE FROM clientes WHERE id = ?', [req.params.id], (erro) => 
+    {
+    if (erro) {
+        if (erro.code == 'ER_ROW_IS_REFERENCED_2') {
+            return res.status(400).json({ mensagem: 'Cliente possui aparelhos e não pode ser excluído.' });
         }
-        res.json({mensagem: 'Aluno removido com sucesso.'})
-    })
-})
-
-
-server.post('/aparelhos', (req, res) => 
-{
- const { cliente_id, modelo, data_entrada, tipo } = req.body;
- if (!cliente_id) {
- return res.status(400).json({ mensagem: 'O aparelho deve ser associado a um cliente.'
+            return res.status(500).json({ mensagem: erro.message });
+        }
+        res.json({ mensagem: 'Cliente removido com sucesso.' });
+    });
 });
- }
- const sql = 'INSERT INTO aparelhos (cliente_id, modelo, data_entrada, tipo) VALUES (?, ?,
-?, ?)';
- connection.query(sql, [cliente_id, modelo, data_entrada, tipo], (erro, resultado) => {
+
+server.post('/aparelhos', (req, res) => {
+    const { cliente_id, modelo, data_entrada, tipo } = req.body;
+    if (!cliente_id) {
+        return res.status(400).json({ mensagem: 'O aparelho deve ser associado a um cliente.'});
+    }
+    const sql = 'INSERT INTO aparelhos (cliente_id, modelo, data_entrada, tipo) VALUES (?, ?, ?, ?)';
+    
+    connection.query(sql, [cliente_id, modelo, data_entrada, tipo], (erro, resultado) => 
+        {
+        if (erro) return res.status(500).json({ mensagem: erro.message });
+        res.json({ mensagem: 'Aparelho cadastrado com sucesso!', id: resultado.insertId });
+    });
+});
+
+server.get('/atendimentos', (req, res) => {
+ const sql = `
+    SELECT a.id, a.tecnico, a.data_atendimento, a.horario,
+    ap.modelo, ap.tipo, ap.data_entrada,
+    c.nome AS cliente_nome, CAST(AES_DECRYPT(c.cpf, ?) AS CHAR) AS cliente_cpf,
+    c.email AS cliente_email, c.telefone AS cliente_telefone
+    FROM atendimentos a
+    INNER JOIN aparelhos ap ON ap.id = a.aparelho_id
+    INNER JOIN clientes c ON c.id = ap.cliente_id
+    ORDER BY a.data_atendimento, a.horario
+    `;
+    connection.query(sql, [CHAVE], (erro, resultados) => {
+        if (erro) return res.status(500).json({ mensagem: erro.message });
+    res.json(resultados);
+    });
+});
+
+server.get('/atendimentos/:id', (req, res) => {
+ connection.query('SELECT * FROM atendimentos WHERE id = ?', [req.params.id], (erro,
+resultados) => {
  if (erro) return res.status(500).json({ mensagem: erro.message });
- res.json({ mensagem: 'Aparelho cadastrado com sucesso!', id: resultado.insertId });
+ res.json(resultados[0]);
+ });
 });
-
+server.put('/atendimentos/:id', (req, res) => {
+ const { data_atendimento, horario } = req.body;
+ const sql = 'UPDATE atendimentos SET data_atendimento = ?, horario = ? WHERE id = ?';
+ connection.query(sql, [data_atendimento, horario, req.params.id], (erro) => {
+ if (erro) return res.status(500).json({ mensagem: erro.message });
+ res.json({ mensagem: 'Data atualizada com sucesso.' });
+ });
+});
 
 const PORT = 3030;
 
